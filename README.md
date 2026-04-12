@@ -1,82 +1,76 @@
-# GitDiagram
-this is just a fork of original work by https://github.com/ahmedkhaleel2004
+# GitDiagram (GitHub Copilot Extension)
 
-please checkout - https://github.com/ahmedkhaleel2004/gitdiagram
+Turn any GitHub repository into an interactive diagram for visualization in seconds. GitDiagram is now a native **GitHub Copilot Extension**, allowing you to generate architecture diagrams directly from your GitHub Copilot Chat.
 
-Turn any GitHub repository into an interactive diagram for visualization in seconds.
-
-You can also replace `hub` with `diagram` in any Github URL to access its diagram.
+This is a fork of the original work by [ahmedkhaleel2004](https://github.com/ahmedkhaleel2004/gitdiagram).
 
 ## 🚀 Features
 
-- 👀 **Instant Visualization**: Convert any GitHub repository structure into a system design / architecture diagram
-- 🎨 **Interactivity**: Click on components to navigate directly to source files and relevant directories
-- 🤖 **Copilot Native**: Now integrated with the **GitHub Copilot SDK**, allowing for seamless integration with GitHub's AI ecosystem
-- ⚡ **Fast Generation**: Powered by Vercel AI SDK and GPT-5-family models
-- 🖼️ **Export Options**: Copy Mermaid code or download the generated diagram as PNG
+- 👀 **Instant Visualization**: Convert any GitHub repository structure into a system design / architecture diagram.
+- 🎨 **Interactivity**: Click on components to navigate directly to source files and relevant directories.
+- 🤖 **Copilot Native**: Strictly utilizes the **GitHub Copilot SDK** for AIA orchestration and protocol compliance (Ack/Text/Done events).
+- ⚡ **Next.js Native**: No external backend required for the core generation pipeline.
 
-## ⚙️ Tech Stack
+## 🛠️ Local Development & Copilot Integration
 
-- **Frontend**: Next.js, TypeScript, Tailwind CSS, ShadCN
-- **Backend**: FastAPI (Railway) or Next.js Route Handlers
-- **AI Infrastructure**: GitHub Copilot SDK, Vercel AI SDK (`ai`), OpenAI
-- **Storage**: Cloudflare R2 (diagram artifacts) + Upstash Redis (quota and failure summaries)
-- **Deployment**: Vercel (frontend) + Railway (backend)
-
-## 🧭 Production Architecture
-
-- **Vercel** serves the Next.js frontend
-- **Railway** runs the long-lived FastAPI generation backend in production
-- **GitHub Copilot SDK** handles AI orchestration in the Next.js backend
-- **Cloudflare R2** stores successful diagram artifacts
-- **Upstash Redis** stores complimentary quota state and short-lived terminal failure summaries
-
-## 🔄 Generation Backends
-
-GitDiagram supports two generation backends:
-- `fastapi`: external FastAPI service
-- `next`: in-repo Next.js Route Handlers using the **GitHub Copilot SDK** and **Vercel AI SDK**
-
-## 🛠️ Self-hosting / Local Development
-
-For exact tool versions, machine setup, and verification, see `docs/dev-setup.md`.
-
-1. Clone the repository
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/arunsk97/gitdigram_fork.git
 cd gitdigram
 ```
 
-2. Install dependencies
+### 2. Install dependencies
 
 ```bash
-bun install
+npm install
 ```
 
-This installs the core dependencies, including `@copilot-extensions/preview-sdk` and `ai`.
+### 3. Configure environment variables
 
-3. Install backend FastAPI-side dependencies (Optional)
-
-```bash
-bun run install:backend
-```
-
-4. Set up environment variables (create .env)
+Create a `.env` file from the example:
 
 ```bash
 cp .env.example .env
 ```
 
-Ensure `OPENAI_API_KEY` is set, or configure the Copilot SDK parameters.
+Set the following variables:
+- `GITHUB_TOKEN`: Your GitHub personal access token (required for request verification).
+- `AI_PROVIDER`: Set to `copilot`.
+- `NEXT_PUBLIC_GENERATION_BACKEND`: Set to `next`.
 
-5. Run the frontend
+### 4. Run the application
 
 ```bash
-bun run dev
+npm run dev
 ```
 
-You can now access the website at `localhost:3000`. Set `NEXT_PUBLIC_GENERATION_BACKEND=next` in your `.env` to use the new Copilot SDK-powered backend handler.
+The application is now running at `http://localhost:3000`.
+
+### 5. GitHub Copilot Extension Setup
+
+To test GitDiagram as an extension in your Copilot Chat:
+
+1. **Expose Localhost**: Use a tool like **ngrok** to create a public URL for your local server:
+   ```bash
+   ngrok http 3000
+   ```
+2. **Register GitHub App**:
+   - Go to your GitHub Settings > Developer Settings > GitHub Apps > New GitHub App.
+   - Set **Homepage URL** to your ngrok URL.
+   - Under **Copilot**, enable "Copilot Agent" and set the **Agent URL** to `https://<your-ngrok-url>/api/generate/stream`.
+   - Set **Pre-verification URL** (if needed) to your ngrok URL.
+3. **Permissions**:
+   - Enable `Account permissions > Copilot Chat` to "Read-only".
+4. **Install App**: Install the app on your account/organziation.
+5. **Chat**: Open GitHub Copilot Chat and type `@your-app-name arunsk97/gitdigram_fork` to generate a diagram!
+
+## 🧭 Project Architecture
+
+- **Next.js Route Handlers**: Handles the generation pipeline via the Copilot SDK.
+- **GitHub Copilot SDK**: Manages AI streams and protocol events.
+- **Vercel AI SDK**: Provides the underlying streaming infrastructure.
+- **Mermaid.js**: Renders the final interactive diagrams.
 
 ## Contributing
 
@@ -84,4 +78,5 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 ## Acknowledgements
 
-Shoutout to [Romain Courtois](https://github.com/cyclotruc)'s [Gitingest](https://gitingest.com/) for inspiration and styling
+- [ahmedkhaleel2004](https://github.com/ahmedkhaleel2004/gitdiagram) for the original GitDiagram project.
+- [Gitingest](https://gitingest.com/) for inspiration and styling.
