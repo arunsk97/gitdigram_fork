@@ -20,6 +20,13 @@ function getGenerationBackendMode(): GenerationBackendMode {
     return mode;
   }
 
+  if (process.env.NODE_ENV === "development") {
+    console.warn(
+      "NEXT_PUBLIC_GENERATION_BACKEND not set. Defaulting to 'next' for local development.",
+    );
+    return "next";
+  }
+
   throw new Error(
     "Missing NEXT_PUBLIC_GENERATION_BACKEND. Set it to 'next' or 'fastapi'.",
   );
