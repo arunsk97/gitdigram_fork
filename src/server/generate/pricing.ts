@@ -123,6 +123,36 @@ export function normalizeGenerationUsage(
   };
 }
 
+export function normalizeLanguageModelUsage(
+  usage: {
+    inputTokens?: number;
+    outputTokens?: number;
+    totalTokens?: number;
+    inputTokenDetails?: { cacheReadTokens?: number };
+    outputTokenDetails?: { reasoningTokens?: number };
+  } | null | undefined,
+): GenerationTokenUsage | null {
+  if (!usage) {
+    return null;
+  }
+
+  const inputTokens = usage.inputTokens ?? 0;
+  const outputTokens = usage.outputTokens ?? 0;
+  const totalTokens = usage.totalTokens ?? inputTokens + outputTokens;
+  const cachedInputTokens = usage.inputTokenDetails?.cacheReadTokens;
+  const reasoningTokens = usage.outputTokenDetails?.reasoningTokens;
+
+  return {
+    inputTokens,
+    outputTokens,
+    totalTokens,
+    ...(typeof cachedInputTokens === "number"
+      ? { cachedInputTokens }
+      : {}),
+    ...(typeof reasoningTokens === "number" ? { reasoningTokens } : {}),
+  };
+}
+
 export function sumGenerationUsage(
   ...usages: Array<GenerationTokenUsage | null | undefined>
 ): GenerationTokenUsage {

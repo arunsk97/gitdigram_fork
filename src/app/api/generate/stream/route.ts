@@ -40,7 +40,7 @@ import {
   getProviderLabel,
   shouldUseExactInputTokenCount,
 } from "~/server/generate/model-config";
-import { generateStructuredOutput, streamCompletion } from "~/server/generate/openai";
+import { copilotService } from "~/server/generate/copilot-service";
 import { validateMermaidSyntax } from "~/server/generate/mermaid";
 import { SYSTEM_FIRST_PROMPT, SYSTEM_GRAPH_PROMPT } from "~/server/generate/prompts";
 import {
@@ -60,6 +60,7 @@ import {
   createCostSummary,
   EXPLANATION_MAX_OUTPUT_TOKENS,
   GRAPH_MAX_OUTPUT_TOKENS,
+  normalizeLanguageModelUsage,
   sumGenerationUsage,
 } from "~/server/generate/pricing";
 import { generateRequestSchema, sseMessage } from "~/server/generate/types";
@@ -477,27 +478,23 @@ export async function POST(request: Request) {
           });
 
           let explanationResponse = "";
-          const explanationStream = await streamCompletion({
-            provider,
+          const explanationStream = await copilotService.streamExplanation({
+            file_tree: githubData.fileTree,
+            readme: githubData.readme,
+          }, {
             model,
-            systemPrompt: SYSTEM_FIRST_PROMPT,
-            userPrompt: toTaggedMessage({
-              file_tree: githubData.fileTree,
-              readme: githubData.readme,
-            }),
-            apiKey,
-            reasoningEffort: "medium",
             maxOutputTokens: EXPLANATION_MAX_OUTPUT_TOKENS,
             signal: generationAbortController.signal,
           });
-          for await (const chunk of explanationStream.stream) {
+
+          for await (const chunk of explanationStream.textStream) {
             throwIfAborted(generationAbortController.signal);
             explanationResponse += chunk;
             send({ status: "explanation_chunk", session_id: audit.sessionId, chunk });
           }
           let explanationUsage: GenerationTokenUsage | null = null;
           try {
-            explanationUsage = await explanationStream.usagePromise;
+            explanationUsage = normalizeLanguageModelUsage(await explanationStream.usage);
           } catch {
             hasCompleteMeasuredUsage = false;
           }
@@ -551,28 +548,25 @@ export async function POST(request: Request) {
               graph_attempts: audit.graphAttempts,
             });
 
-            const { output: graph, rawText, usage } = await generateStructuredOutput({
-              provider,
+            const { object: graph, usage } = await copilotService.generateGraph({
+              explanation,
+              file_tree: githubData.fileTree,
+              repo_owner: username,
+              repo_name: repo,
+              previous_graph: previousGraphRaw,
+              validation_feedback: validationFeedback,
+            }, diagramGraphSchema, "diagram_graph", {
               model,
-              systemPrompt: SYSTEM_GRAPH_PROMPT,
-              userPrompt: toTaggedMessage({
-                explanation,
-                file_tree: githubData.fileTree,
-                repo_owner: username,
-                repo_name: repo,
-                previous_graph: previousGraphRaw,
-                validation_feedback: validationFeedback,
-              }),
-              schema: diagramGraphSchema,
-              schemaName: "diagram_graph",
-              apiKey,
-              reasoningEffort: "low",
               maxOutputTokens: GRAPH_MAX_OUTPUT_TOKENS,
               signal: generationAbortController.signal,
             });
 
-            if (usage) {
-              actualUsages.push(usage);
+            // For rawText, we use a fallback since generateObject doesn't give it directly in a convenient way for logging here
+            const rawText = JSON.stringify(graph, null, 2);
+
+            const normalizedUsage = normalizeLanguageModelUsage(usage);
+            if (normalizedUsage) {
+              actualUsages.push(normalizedUsage);
               audit = withStageUsage(audit, {
                 stage: "graph_attempt",
                 attempt,
@@ -580,7 +574,7 @@ export async function POST(request: Request) {
                 costSummary: createCostSummary({
                   kind: "actual",
                   model,
-                  usage,
+                  usage: normalizedUsage,
                   approximate: false,
                 }),
                 createdAt: new Date().toISOString(),
