@@ -1,6 +1,8 @@
 # GitDiagram
 this is just a fork of original work by https://github.com/ahmedkhaleel2004
+
 please checkout - https://github.com/ahmedkhaleel2004/gitdiagram
+
 Turn any GitHub repository into an interactive diagram for visualization in seconds.
 
 You can also replace `hub` with `diagram` in any Github URL to access its diagram.
