@@ -760,6 +760,7 @@ export async function POST(request: Request) {
             generated_at: audit.updatedAt,
           });
         } catch (error) {
+          console.error("Streaming generation failed:", error);
           if (isAbortError(error)) {
             wasCancelled = true;
             return;

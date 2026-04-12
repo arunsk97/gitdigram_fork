@@ -148,11 +148,11 @@ export function useDiagram(
         return;
       }
       await runGeneration(githubPat ?? undefined);
-    } catch {
+    } catch (error) {
       setState((prev) => ({
         ...prev,
         status: "error",
-        error: "Something went wrong. Please try again later.",
+        error: error instanceof Error ? error.message : "Something went wrong. Please try again later.",
       }));
     } finally {
       setLoading(false);
@@ -174,11 +174,11 @@ export function useDiagram(
 
     try {
       await runGeneration(githubPat ?? undefined);
-    } catch {
+    } catch (error) {
       setState((prev) => ({
         ...prev,
         status: "error",
-        error: "Something went wrong. Please try again later.",
+        error: error instanceof Error ? error.message : "Something went wrong. Please try again later.",
       }));
     } finally {
       setLoading(false);
