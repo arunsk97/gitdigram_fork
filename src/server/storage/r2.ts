@@ -7,13 +7,27 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 
-import { readRequiredEnv } from "./config";
+import { isConfigured, readRequiredEnv } from "./config";
 
 let client: S3Client | null = null;
 
-function getClient(): S3Client {
+function getClient(): S3Client | null {
   if (client) {
     return client;
+  }
+
+  if (
+    !isConfigured("R2_ACCOUNT_ID") ||
+    !isConfigured("R2_ACCESS_KEY_ID") ||
+    !isConfigured("R2_SECRET_ACCESS_KEY")
+  ) {
+    if (process.env.NODE_ENV === "development") {
+      console.warn("R2 credentials missing. Storage will be disabled.");
+      return null;
+    }
+    // Re-trigger the throw logic via readRequiredEnv for production safety if needed,
+    // though the if block above avoids it.
+    readRequiredEnv("R2_ACCOUNT_ID");
   }
 
   client = new S3Client({
@@ -45,8 +59,13 @@ export async function getJsonObject<T>(
   bucket: string,
   key: string,
 ): Promise<T | null> {
+  const s3 = getClient();
+  if (!s3) {
+    return null;
+  }
+
   try {
-    const response = await getClient().send(
+    const response = await s3.send(
       new GetObjectCommand({
         Bucket: bucket,
         Key: key,
@@ -72,7 +91,12 @@ export async function putJsonObject(
   key: string,
   payload: unknown,
 ): Promise<void> {
-  await getClient().send(
+  const s3 = getClient();
+  if (!s3) {
+    return;
+  }
+
+  await s3.send(
     new PutObjectCommand({
       Bucket: bucket,
       Key: key,
@@ -83,7 +107,12 @@ export async function putJsonObject(
 }
 
 export async function deleteObject(bucket: string, key: string): Promise<void> {
-  await getClient().send(
+  const s3 = getClient();
+  if (!s3) {
+    return;
+  }
+
+  await s3.send(
     new DeleteObjectCommand({
       Bucket: bucket,
       Key: key,
@@ -95,8 +124,13 @@ export async function objectExists(
   bucket: string,
   key: string,
 ): Promise<boolean> {
+  const s3 = getClient();
+  if (!s3) {
+    return false;
+  }
+
   try {
-    await getClient().send(
+    await s3.send(
       new HeadObjectCommand({
         Bucket: bucket,
         Key: key,
@@ -124,8 +158,13 @@ export async function listObjects(
   const objects: ListedBucketObject[] = [];
   let continuationToken: string | undefined;
 
+  const s3 = getClient();
+  if (!s3) {
+    return [];
+  }
+
   do {
-    const response = await getClient().send(
+    const response = await s3.send(
       new ListObjectsV2Command({
         Bucket: bucket,
         Prefix: prefix,

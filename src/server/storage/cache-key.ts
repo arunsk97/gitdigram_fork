@@ -1,13 +1,16 @@
 import { createHmac } from "node:crypto";
 
 import type { ArtifactVisibility } from "~/server/storage/types";
-import { readRequiredEnv } from "~/server/storage/config";
+import { isConfigured, readRequiredEnv } from "~/server/storage/config";
 
 function normalizeSegment(value: string): string {
   return encodeURIComponent(value.trim().toLowerCase());
 }
 
 function createPatNamespace(githubPat: string): string {
+  if (!isConfigured("CACHE_KEY_SECRET")) {
+    return "dev-pat-namespace";
+  }
   const secret = readRequiredEnv("CACHE_KEY_SECRET");
   return createHmac("sha256", secret).update(githubPat.trim()).digest("hex");
 }
@@ -19,13 +22,18 @@ export interface StorageLocation {
   statusKey: string;
 }
 
-export function getPublicLocation(username: string, repo: string): StorageLocation {
+export function getPublicLocation(
+  username: string,
+  repo: string,
+): StorageLocation {
   const normalizedUsername = normalizeSegment(username);
   const normalizedRepo = normalizeSegment(repo);
 
   return {
     visibility: "public",
-    bucket: readRequiredEnv("R2_PUBLIC_BUCKET"),
+    bucket: isConfigured("R2_PUBLIC_BUCKET")
+      ? readRequiredEnv("R2_PUBLIC_BUCKET")
+      : "dev-public-bucket",
     artifactKey: `public/v1/${normalizedUsername}/${normalizedRepo}.json`,
     statusKey: `status:v1:public:${normalizedUsername}:${normalizedRepo}`,
   };
@@ -42,7 +50,9 @@ export function getPrivateLocation(
 
   return {
     visibility: "private",
-    bucket: readRequiredEnv("R2_PRIVATE_BUCKET"),
+    bucket: isConfigured("R2_PRIVATE_BUCKET")
+      ? readRequiredEnv("R2_PRIVATE_BUCKET")
+      : "dev-private-bucket",
     artifactKey: `private/v1/${namespace}/${normalizedUsername}/${normalizedRepo}.json`,
     statusKey: `status:v1:private:${namespace}:${normalizedUsername}:${normalizedRepo}`,
   };

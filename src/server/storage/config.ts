@@ -10,3 +10,7 @@ export function readRequiredEnv(name: string): string {
   }
   return value;
 }
+
+export function isConfigured(name: string): boolean {
+  return !!readEnv(name);
+}

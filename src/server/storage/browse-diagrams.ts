@@ -1,5 +1,5 @@
 import { getJsonObject, putJsonObject } from "./r2";
-import { readRequiredEnv } from "./config";
+import { isConfigured, readRequiredEnv } from "./config";
 import {
   BROWSE_PAGE_SIZE,
   BROWSE_SORTS,
@@ -105,6 +105,12 @@ async function readStoredBrowseIndex(): Promise<BrowseIndexEntry[] | null> {
 }
 
 export async function readBrowseIndex(): Promise<BrowseIndexEntry[] | null> {
+  if (!isConfigured("R2_PUBLIC_BUCKET")) {
+    if (process.env.NODE_ENV === "development") {
+      console.warn("R2_PUBLIC_BUCKET not configured. Browse index will be empty.");
+    }
+    return null;
+  }
   return readStoredBrowseIndex();
 }
 

@@ -1,4 +1,4 @@
-import { readRequiredEnv } from "~/server/storage/config";
+import { isConfigured, readRequiredEnv } from "~/server/storage/config";
 
 function getBaseUrl() {
   return readRequiredEnv("UPSTASH_REDIS_REST_URL").replace(/\/$/, "");
@@ -32,7 +32,13 @@ async function execute<T>(path: string, body: unknown): Promise<T> {
   return payload.result as T;
 }
 
-export async function upstashCommand<T>(command: unknown[]): Promise<T> {
+export async function upstashCommand<T>(command: unknown[]): Promise<T | null> {
+  if (!isConfigured("UPSTASH_REDIS_REST_URL") || !isConfigured("UPSTASH_REDIS_REST_TOKEN")) {
+    if (process.env.NODE_ENV === "development") {
+      console.warn("Upstash Redis not configured. Status store will be disabled.");
+    }
+    return null;
+  }
   return execute<T>("", command);
 }
 
