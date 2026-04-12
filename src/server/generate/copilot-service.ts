@@ -45,17 +45,30 @@ export class CopilotService {
   } = {}): Promise<CopilotStreamResponse> {
     const prompt = `Analyze this repository: \n\n<file_tree>\n${data.file_tree}\n</file_tree>\n\n<readme>\n${data.readme}\n</readme>`;
 
-    // If an official GitHub Copilot token is provided, use the Copilot SDK
+    // Execute using GitHub Copilot SDK if token is provided
     if (options.token) {
-      const result = await copilotPrompt(`${SYSTEM_FIRST_PROMPT}\n\n${prompt}`, {
+      const { stream } = await copilotPrompt.stream(`${SYSTEM_FIRST_PROMPT}\n\n${prompt}`, {
         token: options.token,
         model: options.model || getModel("copilot"),
       });
+
+      // Convert Uint8Array stream to string stream
+      const decoder = new TextDecoder();
+      const stringStream = (async function* () {
+        const reader = stream.getReader();
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            yield decoder.decode(value);
+          }
+        } finally {
+          reader.releaseLock();
+        }
+      })();
       
-      // The SDK result might have different property names depending on version.
-      // We normalize it to the Vercel AI SDK interface (textStream).
       return {
-        textStream: (result as any).textStream || (result as any).stream || result,
+        textStream: stringStream,
         usage: Promise.resolve({
           inputTokens: 0,
           outputTokens: 0,
@@ -64,7 +77,7 @@ export class CopilotService {
       };
     }
 
-    // Local dev fallback using Vercel AI SDK
+    // Local dev fallback using Vercel AI SDK (only if no token)
     const result = streamText({
       model: this.openai(options.model || getModel("openai")),
       system: SYSTEM_FIRST_PROMPT,
@@ -96,9 +109,68 @@ export class CopilotService {
     signal?: AbortSignal;
     token?: string;
   } = {}) {
-    // If an official GitHub Copilot token is provided, we could use copilotPrompt with JSON output
-    // However, for structured objects with Zod schemas, generateObject is more robust.
-    // We stick with generateObject but label it as "GitHub Copilot" in higher layers.
+    const prompt = `Use the following analysis and repository structure to generate a graph represented as a JSON object matching the '${schemaName}' schema. 
+
+Analysis:
+${data.explanation}
+
+Repository:
+<file_tree>
+${data.file_tree}
+</file_tree>
+
+Additional Context:
+Owner: ${data.repo_owner}
+Name: ${data.repo_name}
+${data.previous_graph ? `\nPrevious Graph:\n${data.previous_graph}` : ""}
+${data.validation_feedback ? `\nValidation Feedback:\n${data.validation_feedback}` : ""}
+
+IMPORTANT: Return ONLY valid JSON that strictly adheres to the schema. Do not include any explanations or markdown formatting.`;
+
+    // Execute using GitHub Copilot SDK if token is provided
+    if (options.token) {
+      const { stream } = await copilotPrompt.stream(`${SYSTEM_GRAPH_PROMPT}\n\n${prompt}`, {
+        token: options.token,
+        model: options.model || getModel("copilot"),
+      });
+
+      // Collect the stream into a full string for parsing
+      let fullText = "";
+      const decoder = new TextDecoder();
+      const reader = stream.getReader();
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          fullText += decoder.decode(value);
+        }
+      } finally {
+        reader.releaseLock();
+      }
+
+      // Parse and validate with Zod
+      try {
+        const jsonMatch = fullText.match(/\{[\s\S]*\}/);
+        const jsonText = jsonMatch ? jsonMatch[0] : fullText;
+        const parsed = JSON.parse(jsonText);
+        const validated = schema.parse(parsed);
+
+        return {
+          object: validated,
+          rawText: fullText,
+          usage: {
+            inputTokens: 0,
+            outputTokens: 0,
+            totalTokens: 0,
+          },
+        };
+      } catch (error) {
+        console.error("Failed to parse Copilot SDK structured output:", error);
+        throw new Error(`GitHub Copilot failed to generate a valid graph. ${error instanceof Error ? error.message : ""}`);
+      }
+    }
+
+    // Local dev fallback using Vercel AI SDK generateObject
     return generateObject({
       model: this.openai(options.model || getModel("openai")),
       schema,

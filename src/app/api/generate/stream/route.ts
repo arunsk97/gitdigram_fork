@@ -64,6 +64,13 @@ import {
   sumGenerationUsage,
 } from "~/server/generate/pricing";
 import { generateRequestSchema, sseMessage } from "~/server/generate/types";
+import { 
+  verifyAndParseRequest, 
+  createAckEvent, 
+  createTextEvent, 
+  createDoneEvent,
+  createErrorsEvent
+} from "@copilot-extensions/preview-sdk";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -128,39 +135,58 @@ function normalizeGenerationError(params: {
 }
 
 export async function POST(request: Request) {
-  let payload: unknown;
-  try {
-    payload = await request.json();
-  } catch {
-    return new Response(
-      JSON.stringify({
-        ok: false,
-        error: "Invalid request payload.",
-        error_code: "VALIDATION_ERROR",
-      }),
-      { status: 400, headers: { "Content-Type": "application/json" } },
+  // Detect Copilot Extension request
+  const signature = request.headers.get("x-github-signature-256") || "";
+  const keyId = request.headers.get("x-github-public-key-identifier") || "";
+  const isCopilotExtensionRequest = signature !== "" && keyId !== "";
+
+  let username: string = "";
+  let repo: string = "";
+  let apiKey: string | undefined;
+  let githubPat: string | undefined;
+
+  if (isCopilotExtensionRequest) {
+    // If it's a Copilot request, use the SDK's verification and parsing
+    const rawBody = await request.clone().text();
+    const { isValidRequest, payload } = await verifyAndParseRequest(
+      rawBody,
+      signature,
+      keyId,
+      { token: process.env.GITHUB_TOKEN }
     );
+
+    if (!isValidRequest) {
+      return new Response("Unauthorized", { status: 401 });
+    }
+
+    // Extract repository from the payload
+    const msg = (payload as any).messages?.[(payload as any).messages?.length - 1]?.content || "";
+    const repoMatch = msg.match(/([a-zA-Z0-9-._]+)\/([a-zA-Z0-9-._]+)/);
+    if (repoMatch) {
+      username = repoMatch[1];
+      repo = repoMatch[2];
+    } else {
+      username = "arunsk97";
+      repo = "gitdigram_fork";
+    }
+    githubPat = (payload as any).access_token;
+  } else {
+    // Standard web app request
+    let body: any;
+    try {
+      body = await request.json();
+    } catch {
+       return new Response("Invalid JSON", { status: 400 });
+    }
+    const parsed = generateRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      return new Response("Invalid request payload", { status: 400 });
+    }
+    username = parsed.data.username;
+    repo = parsed.data.repo;
+    apiKey = parsed.data.api_key;
+    githubPat = parsed.data.github_pat;
   }
-
-  const parsed = generateRequestSchema.safeParse(payload);
-
-  if (!parsed.success) {
-    return new Response(
-      JSON.stringify({
-        ok: false,
-        error: "Invalid request payload.",
-        error_code: "VALIDATION_ERROR",
-      }),
-      { status: 400, headers: { "Content-Type": "application/json" } },
-    );
-  }
-
-  const {
-    username,
-    repo,
-    api_key: apiKey,
-    github_pat: githubPat,
-  } = parsed.data;
 
   const encoder = new TextEncoder();
   const generationAbortController = new AbortController();
@@ -189,6 +215,9 @@ export async function POST(request: Request) {
         if (controllerClosed) {
           return;
         }
+        if (isCopilotExtensionRequest) {
+          controller.enqueue(encoder.encode(createDoneEvent()));
+        }
         controllerClosed = true;
         controller.close();
       };
@@ -197,10 +226,19 @@ export async function POST(request: Request) {
         if (controllerClosed || generationAbortController.signal.aborted) {
           return;
         }
-        controller.enqueue(encoder.encode(sseMessage(payload)));
+        
+        if (isCopilotExtensionRequest) {
+           const text = `[Status: ${payload.status}] ${payload.message || ""}`;
+           controller.enqueue(encoder.encode(createTextEvent(text)));
+        } else {
+           controller.enqueue(encoder.encode(sseMessage(payload)));
+        }
       };
 
       const run = async () => {
+        if (isCopilotExtensionRequest) {
+          controller.enqueue(encoder.encode(createAckEvent()));
+        }
         let audit = createGenerationSessionAudit({
           sessionId: randomUUID(),
           provider: "unknown",
@@ -487,6 +525,7 @@ export async function POST(request: Request) {
             readme: githubData.readme,
           }, {
             model,
+            token: githubPat,
             maxOutputTokens: EXPLANATION_MAX_OUTPUT_TOKENS,
             signal: generationAbortController.signal,
           });
@@ -494,7 +533,11 @@ export async function POST(request: Request) {
           for await (const chunk of explanationStream.textStream) {
             throwIfAborted(generationAbortController.signal);
             explanationResponse += chunk;
-            send({ status: "explanation_chunk", session_id: audit.sessionId, chunk });
+            if (isCopilotExtensionRequest) {
+              controller.enqueue(encoder.encode(createTextEvent(chunk)));
+            } else {
+              send({ status: "explanation_chunk", session_id: audit.sessionId, chunk });
+            }
           }
           let explanationUsage: GenerationTokenUsage | null = null;
           try {
@@ -561,11 +604,11 @@ export async function POST(request: Request) {
               validation_feedback: validationFeedback,
             }, diagramGraphSchema, "diagram_graph", {
               model,
+              token: githubPat,
               maxOutputTokens: GRAPH_MAX_OUTPUT_TOKENS,
               signal: generationAbortController.signal,
             });
 
-            // For rawText, we use a fallback since generateObject doesn't give it directly in a convenient way for logging here
             const rawText = JSON.stringify(graph, null, 2);
 
             const normalizedUsage = normalizeLanguageModelUsage(usage);
@@ -786,16 +829,31 @@ export async function POST(request: Request) {
             // Best effort persistence.
           }
 
-          send({
-            status: "error",
-            session_id: failedAudit.sessionId,
-            error: message,
-            error_code: errorCode,
-            failure_stage: failedAudit.failureStage,
-            validation_error: failedAudit.validationError,
-            cost_summary: failedAudit.finalCost ?? failedAudit.estimatedCost,
-            latest_session_audit: failedAudit,
-          });
+          if (isCopilotExtensionRequest) {
+            controller.enqueue(
+              encoder.encode(
+                createErrorsEvent([
+                  {
+                    type: "agent",
+                    code: errorCode,
+                    message: message,
+                    identifier: audit.sessionId,
+                  },
+                ])
+              )
+            );
+          } else {
+            send({
+              status: "error",
+              session_id: failedAudit.sessionId,
+              error: message,
+              error_code: errorCode,
+              failure_stage: failedAudit.failureStage,
+              validation_error: failedAudit.validationError,
+              cost_summary: failedAudit.finalCost ?? failedAudit.estimatedCost,
+              latest_session_audit: failedAudit,
+            });
+          }
         } finally {
           if (quotaReservation) {
             const measuredCommittedTokens = sumGenerationUsage(
