@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { FaGithub } from "react-icons/fa";
 
-import { storeOpenAiKey } from "~/lib/openai-key";
+import { storeApiKey } from "~/lib/openai-key";
 import { preloadBrowseIndex } from "~/features/browse/index-client";
 
 import { ApiKeyDialog } from "./api-key-dialog";
@@ -54,7 +54,7 @@ export function HeaderClient({ starCount }: HeaderClientProps) {
   };
 
   const handleApiKeySubmit = (apiKey: string) => {
-    storeOpenAiKey(apiKey);
+    storeApiKey(apiKey);
     setIsApiKeyDialogOpen(false);
   };
 

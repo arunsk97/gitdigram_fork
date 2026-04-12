@@ -1,8 +1,9 @@
-export type AIProvider = "openai" | "openrouter";
+export type AIProvider = "openai" | "openrouter" | "copilot";
 
-const DEFAULT_PROVIDER: AIProvider = "openai";
+const DEFAULT_PROVIDER: AIProvider = "copilot";
 const DEFAULT_OPENAI_MODEL = "gpt-5.4-mini";
 const DEFAULT_OPENROUTER_MODEL = "openai/gpt-5.4";
+const DEFAULT_COPILOT_MODEL = "gpt-5.4-mini";
 
 function readEnvValue(name: string): string | undefined {
   const value = process.env[name]?.trim();
@@ -10,9 +11,10 @@ function readEnvValue(name: string): string | undefined {
 }
 
 function normalizeProvider(value?: string): AIProvider {
-  return value?.trim().toLowerCase() === "openrouter"
-    ? "openrouter"
-    : DEFAULT_PROVIDER;
+  const normalized = value?.trim().toLowerCase();
+  if (normalized === "openrouter") return "openrouter";
+  if (normalized === "openai") return "openai";
+  return DEFAULT_PROVIDER;
 }
 
 export function getProvider(overrideProvider?: string): AIProvider {
@@ -20,6 +22,7 @@ export function getProvider(overrideProvider?: string): AIProvider {
 }
 
 export function getProviderLabel(provider: AIProvider): string {
+  if (provider === "copilot") return "GitHub Copilot";
   return provider === "openrouter" ? "OpenRouter" : "OpenAI";
 }
 

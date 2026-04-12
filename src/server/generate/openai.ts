@@ -106,10 +106,10 @@ function getResponseFailureMessage(response: {
   }
 
   if (response.incomplete_details?.reason) {
-    return `OpenAI response incomplete: ${response.incomplete_details.reason}.`;
+    return `GitHub Copilot response incomplete: ${response.incomplete_details.reason}.`;
   }
 
-  return "OpenAI response did not complete successfully.";
+  return "GitHub Copilot response did not complete successfully.";
 }
 
 function isRecoverableMaxOutputIncomplete(params: {
@@ -221,7 +221,7 @@ export async function streamCompletion({
         }
 
         if (event.type === "error") {
-          const message = event.message ?? "OpenAI stream failed.";
+          const message = event.message ?? "GitHub Copilot stream failed.";
           throw new Error(message);
         }
       }

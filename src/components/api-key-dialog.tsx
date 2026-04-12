@@ -4,8 +4,8 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 
 import {
-  clearStoredOpenAiKey,
-  getStoredOpenAiKey,
+  clearStoredApiKey,
+  getStoredApiKey,
 } from "~/lib/openai-key";
 
 import { Button } from "./ui/button";
@@ -28,7 +28,7 @@ export function ApiKeyDialog({ isOpen, onClose, onSubmit }: ApiKeyDialogProps) {
   const [apiKey, setApiKey] = useState<string>("");
 
   useEffect(() => {
-    const storedKey = getStoredOpenAiKey();
+    const storedKey = getStoredApiKey();
     if (storedKey) {
       setApiKey(storedKey);
     }
@@ -41,7 +41,7 @@ export function ApiKeyDialog({ isOpen, onClose, onSubmit }: ApiKeyDialogProps) {
   };
 
   const handleClear = () => {
-    clearStoredOpenAiKey();
+    clearStoredApiKey();
     setApiKey("");
   };
 
@@ -53,7 +53,7 @@ export function ApiKeyDialog({ isOpen, onClose, onSubmit }: ApiKeyDialogProps) {
             Enter API Key
           </DialogTitle>
           <DialogDescription className="sr-only">
-            Provide an OpenAI API key to use for diagram generation in this
+            Provide a GitHub Copilot or OpenAI API key to use for diagram generation in this
             browser.
           </DialogDescription>
         </DialogHeader>
@@ -62,12 +62,12 @@ export function ApiKeyDialog({ isOpen, onClose, onSubmit }: ApiKeyDialogProps) {
           className="space-y-4 text-black dark:text-neutral-200"
         >
           <div className="text-sm">
-            GitDiagram offers infinite free diagram generations! You can also
-            provide your own OpenAI API key to generate diagrams at your own cost.
+            GitDiagram offers infinite free diagram generations via GitHub Copilot! You can also
+            provide your own API key to generate diagrams at your own cost.
             The key is stored locally in your browser.
             <br />
             <br />
-            <span className="font-medium">Get your OpenAI API key </span>
+            <span className="font-medium">Get your API key </span>
             <Link
               href="https://platform.openai.com/api-keys"
               className="neo-link font-medium"

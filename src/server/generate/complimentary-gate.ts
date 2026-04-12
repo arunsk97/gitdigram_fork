@@ -13,12 +13,14 @@ import {
 const DEFAULT_DAILY_LIMIT_TOKENS = 10_000_000;
 const DEFAULT_MODEL_FAMILY = "gpt-5.4-mini";
 const RETRY_INPUT_BUFFER_TOKENS = 2_000;
-const DEFAULT_DENIAL_MESSAGE =
-  "GitDiagram's free daily OpenAI capacity is used up for now. I'm a solo student engineer running this free and open source, so please try again after 00:00 UTC or use your own OpenAI API key.";
-const DEFAULT_PROVIDER_MISMATCH_MESSAGE =
-  "GitDiagram's complimentary-only mode requires AI_PROVIDER=openai on the default server key. I'm a solo student engineer running this free and open source, so please either switch the server back to OpenAI mini or use your own API key.";
-const DEFAULT_MODEL_MISMATCH_MESSAGE =
-  "GitDiagram's complimentary-only mode requires the gpt-5.4-mini model family on the default server key. I'm a solo student engineer running this free and open source, so please switch the server back to OpenAI mini or use your own API key.";
+const DEFAULT_COMPLIMENTARY_CAPACITY_EXHAUSTED_MESSAGE =
+  "GitDiagram's free daily GitHub Copilot capacity is used up for now. I'm a solo student engineer running this free and open source, so please try again after 00:00 UTC or use your own API key.";
+
+const DEFAULT_COMPLIMENTARY_PROVIDER_MISMATCH_MESSAGE =
+  "GitDiagram's complimentary-only mode requires AI_PROVIDER=copilot on the default server key. I'm a solo student engineer running this free and open source, so please either switch the server back to GitHub Copilot mini or use your own API key.";
+
+const DEFAULT_COMPLIMENTARY_MODEL_MISMATCH_MESSAGE =
+  "GitDiagram's complimentary-only mode requires the gpt-5.4-mini model family on the default server key. I'm a solo student engineer running this free and open source, so please switch the server back to GitHub Copilot mini or use your own API key.";
 
 export interface ComplimentaryQuotaReservation {
   quotaBucket: string;
@@ -133,15 +135,15 @@ export function buildComplimentaryAdmissionTokens(
 }
 
 export function getComplimentaryDenialMessage(): string {
-  return DEFAULT_DENIAL_MESSAGE;
+  return readEnvString("OPENAI_COMPLIMENTARY_DENIAL_MESSAGE", DEFAULT_COMPLIMENTARY_CAPACITY_EXHAUSTED_MESSAGE);
 }
 
 export function getComplimentaryProviderMismatchMessage(): string {
-  return DEFAULT_PROVIDER_MISMATCH_MESSAGE;
+  return readEnvString("OPENAI_COMPLIMENTARY_PROVIDER_MISMATCH_MESSAGE", DEFAULT_COMPLIMENTARY_PROVIDER_MISMATCH_MESSAGE);
 }
 
 export function getComplimentaryModelMismatchMessage(): string {
-  return DEFAULT_MODEL_MISMATCH_MESSAGE;
+  return readEnvString("OPENAI_COMPLIMENTARY_MODEL_MISMATCH_MESSAGE", DEFAULT_COMPLIMENTARY_MODEL_MISMATCH_MESSAGE);
 }
 export async function admitComplimentaryQuota(params: {
   model: string;

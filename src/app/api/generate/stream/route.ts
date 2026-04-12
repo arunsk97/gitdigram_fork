@@ -69,8 +69,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-const DEFAULT_OPENAI_KEY_QUOTA_EXHAUSTED_ERROR =
-  "GitDiagram's default OpenAI key is temporarily unavailable because its upstream API quota is exhausted. I'm a solo student engineer running this free and open source, so please try again later or use your own OpenAI API key.";
+const DEFAULT_COPILOT_QUOTA_EXHAUSTED_ERROR =
+  "GitDiagram's default GitHub Copilot key is temporarily unavailable because its upstream API quota is exhausted. I'm a solo student engineer running this free and open source, so please try again later or use your own API key.";
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -111,13 +111,13 @@ function normalizeGenerationError(params: {
   message: string;
 }): { message: string; errorCode: string } {
   if (
-    params.provider === "openai" &&
+    params.provider === "copilot" &&
     !params.apiKey &&
     isOpenAiQuotaExhaustedError(params.message)
   ) {
     return {
-      message: DEFAULT_OPENAI_KEY_QUOTA_EXHAUSTED_ERROR,
-      errorCode: "DEFAULT_OPENAI_KEY_QUOTA_EXHAUSTED",
+      message: DEFAULT_COPILOT_QUOTA_EXHAUSTED_ERROR,
+      errorCode: "DEFAULT_COPILOT_KEY_QUOTA_EXHAUSTED",
     };
   }
 
@@ -470,11 +470,15 @@ export async function POST(request: Request) {
           await sleep(80);
           throwIfAborted(generationAbortController.signal);
 
-          audit = withTimelineEvent(audit, "explanation", "Analyzing repository structure...");
+          audit = withTimelineEvent(
+            audit,
+            "explanation",
+            "Analyzing architecture with GitHub Copilot...",
+          );
           send({
             status: "explanation",
             session_id: audit.sessionId,
-            message: "Analyzing repository structure...",
+            message: "Analyzing architecture with GitHub Copilot...",
           });
 
           let explanationResponse = "";
@@ -517,7 +521,7 @@ export async function POST(request: Request) {
 
           const explanation = extractTaggedSection(explanationResponse, "explanation");
           if (!explanation.trim()) {
-            throw new Error("OpenAI explanation generation returned no usable output.");
+            throw new Error("GitHub Copilot explanation generation returned no usable output.");
           }
           audit = withExplanation(audit, explanation);
 
@@ -537,7 +541,7 @@ export async function POST(request: Request) {
             const status = attempt === 1 ? "graph" : "graph_retry";
             const message =
               attempt === 1
-                ? "Planning repository graph..."
+                ? "Planning graph with GitHub Copilot (attempt 1/3)..."
                 : `Retrying graph planning (${attempt}/${MAX_GRAPH_ATTEMPTS})...`;
 
             audit = withTimelineEvent(audit, status, message);
@@ -610,14 +614,13 @@ export async function POST(request: Request) {
               previousGraphRaw = rawText;
               audit = withTimelineEvent(
                 audit,
-                "graph_validating",
-                `Graph validation failed on attempt ${attempt}/${MAX_GRAPH_ATTEMPTS}.`,
+                "graph",
+                `Planning graph with GitHub Copilot (attempt ${attempt}/${MAX_GRAPH_ATTEMPTS})...`,
               );
               send({
-                status: "graph_validating",
+                status: "graph",
                 session_id: audit.sessionId,
-                message: `Graph validation failed on attempt ${attempt}/${MAX_GRAPH_ATTEMPTS}.`,
-                validation_error: validationFeedback,
+                message: `Planning graph with GitHub Copilot (attempt ${attempt}/${MAX_GRAPH_ATTEMPTS})...`,
                 graph_attempts: audit.graphAttempts,
               });
               continue;

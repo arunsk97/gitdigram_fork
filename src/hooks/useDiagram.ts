@@ -11,7 +11,7 @@ import type {
 import { useDiagramStream } from "~/hooks/diagram/useDiagramStream";
 import { useDiagramExport } from "~/hooks/diagram/useDiagramExport";
 import { isExampleRepo } from "~/lib/exampleRepos";
-import { storeOpenAiKey } from "~/lib/openai-key";
+import { storeApiKey } from "~/lib/openai-key";
 
 function toInitialStreamState(
   stateRecord: DiagramStateResponse | null | undefined,
@@ -204,7 +204,7 @@ export function useDiagram(
       error: undefined,
     }));
 
-    storeOpenAiKey(apiKey);
+    storeApiKey(apiKey);
 
     const githubPat = localStorage.getItem("github_pat");
     try {
